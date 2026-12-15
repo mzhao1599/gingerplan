@@ -1,12 +1,13 @@
-import { buildHouse, pack, piecesOf } from './house.js';
+import { buildHouse, doughText, piecesOf } from './house.js';
 import { buildPrint } from './print.js';
-import { PRESETS, shapeFor } from './shapes.js';
+import { PRESETS, MAX_CORNERS, shapeFor } from './shapes.js';
 import { encode, decode } from './share.js';
 import { LETTERS } from './font.js';
 
 const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const DEFAULT = { letter: 'G', w: 24, h: 8, a: 45 };
+const MAX_PAGES = 60;
 const QUERY = new URLSearchParams(location.search);
 const leaveDrawing = () => { drawing = null; $('drawrow').hidden = true; };
 let state = { ...DEFAULT }, drawing = null, house = null, shape = null;
@@ -38,8 +39,8 @@ function drawPad() {
   el('path', { d: [shape.outer, ...(shape.holes || [])].map(path).join(''), fill: '#f6e2c9', 'fill-rule': 'evenodd', stroke: '#2b1d14', 'stroke-width': 0.1 }, pad);
   if (!house) return;
   // roof seams, back from house cm to shape units
-  const all = [shape.outer, ...(shape.holes || [])].flat(), minx = Math.min(...all.map(p => p[0])), maxx = Math.max(...all.map(p => p[0])), miny = Math.min(...all.map(p => p[1]));
-  const k = house.widthCm / (maxx - minx), S = ([x, y]) => [x / k + minx, y / k + miny];
+  const all = [shape.outer, ...(shape.holes || [])].flat(), minx = Math.min(...all.map(p => p[0])), miny = Math.min(...all.map(p => p[1]));
+  const k = house.scale, S = ([x, y]) => [x / k + minx, y / k + miny];
   const seams = el('g', { stroke: '#b0122b', 'stroke-width': 0.07, 'stroke-linecap': 'round' }, pad);
   house.roof3d.forEach((pts, i) => house.roofs[i].sides.forEach((s, j) => {
     if (s.kind !== 'seam') return;
@@ -60,11 +61,12 @@ $('pad').addEventListener('pointerdown', ev => {
   const p = padPoint(ev), P = drawing.pts, last = P[P.length - 1];
   if (P.length >= 3 && Math.hypot(p[0] - P[0][0], p[1] - P[0][1]) < 0.45) return closeDrawing();
   if (last && last[0] === p[0] && last[1] === p[1]) return;
+  if (P.length >= MAX_CORNERS) return say(`A footprint can have at most ${MAX_CORNERS} corners. Close the shape.`);
   P.push(p); drawPad(); say(P.length < 3 ? 'Tap more corners. Tap the first corner (black) or "Close the shape" to finish.' : '');
 });
 
 function startDrawing() {
-  drawing = { pts: [] }; house = null; view.show(null); $('drawrow').hidden = false; $('facts').textContent = '';
+  drawing = { pts: [] }; house = null; view.show(null); $('drawrow').hidden = false; $('facts').textContent = ''; $('printbtn').disabled = true; say('');
   for (const b of $('presets').children) b.setAttribute('aria-pressed', 'false');
   $('letter').value = ''; $('padhint').textContent = 'Tap grid points to place corners, in order around the shape.';
   drawPad();
@@ -87,7 +89,7 @@ for (const name of Object.keys(PRESETS)) {
 $('letter').addEventListener('input', () => {
   const ch = $('letter').value.toUpperCase();
   if (!ch) return;
-  if (!LETTERS.includes(ch)) return say(`"${ch}" isn't in the block alphabet: use A–Z or 0–9.`);
+  if (ch.length !== 1 || !LETTERS.includes(ch)) return say(`"${ch}" isn't in the block alphabet: use A–Z or 0–9.`);
   leaveDrawing(); set({ letter: ch, preset: undefined, points: undefined });
 });
 for (const k of ['w', 'h', 'a']) $(k).addEventListener('input', () => set({ [k]: +$(k).value }));
@@ -104,6 +106,7 @@ function set(patch) {
 function update() {
   $('w').value = state.w; $('h').value = state.h; $('a').value = state.a;
   $('wo').textContent = state.w + ' cm'; $('ho').textContent = state.h + ' cm'; $('ao').textContent = state.a + '°';
+  if (drawing) return; // the new size applies when the shape is closed
   for (const b of $('presets').children) b.setAttribute('aria-pressed', String(b.textContent === state.preset));
   if (state.letter && $('letter').value.toUpperCase() !== state.letter) $('letter').value = state.letter;
   if (!state.letter) $('letter').value = '';
@@ -112,11 +115,10 @@ function update() {
   house = null;
   say('');
   if (shape) {
-    const t0 = performance.now(), hs = buildHouse(shape, { widthCm: state.w, wallCm: state.h, pitchDeg: state.a }), ms = performance.now() - t0;
+    const t0 = performance.now(), hs = buildHouse(shape, { sizeCm: state.w, wallCm: state.h, pitchDeg: state.a }), ms = performance.now() - t0;
     if (hs.ok) {
       house = hs;
-      const dough = pack(piecesOf(hs), 30, 40, 1), sheets = dough.sheets.length + dough.tooBig.length;
-      $('facts').innerHTML = `<b>${hs.walls.length} walls + ${hs.roofs.length} roof pieces</b>, ${hs.seams.length} roof seams · footprint ${hs.widthCm.toFixed(0)} × ${hs.depthCm.toFixed(1)} cm · peak ${hs.peakCm.toFixed(1)} cm · about <b>${sheets} dough sheet${sheets === 1 ? '' : 's'}</b> (30 × 40 cm) · roof solved in ${ms.toFixed(1)} ms`;
+      $('facts').innerHTML = `<b>${hs.walls.length} walls + ${hs.roofs.length} roof pieces</b>, ${hs.seams.length} roof seams · footprint ${hs.widthCm.toFixed(1)} × ${hs.depthCm.toFixed(1)} cm · peak ${hs.peakCm.toFixed(1)} cm · ${doughText(piecesOf(hs))} · roof solved in ${ms.toFixed(1)} ms`;
     } else {
       $('facts').textContent = '';
       say(`No roof for this shape: ${hs.reason}. Try another shape.`);
@@ -138,6 +140,7 @@ function preparePrint(paper) {
 $('printbtn').addEventListener('click', () => {
   if (!house) return;
   const doc = preparePrint($('paper').value);
+  if (doc.pages > MAX_PAGES) return say(`That would be ${doc.pages} pages: too many to print. Make the house smaller.`);
   say(`${doc.pages} pages. Print at 100% ("Actual size"), then check the 10 cm bar with a ruler.${doc.tiled.length ? ` ${doc.tiled.join(', ')} ${doc.tiled.length > 1 ? 'are' : 'is'} bigger than the paper and split across pages.` : ''}`);
   window.print();
 });
@@ -154,9 +157,9 @@ if (QUERY.has('og')) {
   const { createView } = await import('./view3d.js');
   const v = createView($('ogview'), { auto: false, still: true, snow: false });
   const s = shapeFor({ letter: QUERY.get('og') || 'G' });
-  const hs = buildHouse(s, { widthCm: 24, wallCm: 6, pitchDeg: 40 });
+  const hs = buildHouse(s, { sizeCm: 24, wallCm: 6, pitchDeg: 40 });
   v.show(hs);
-  const d = 46; v.camera.position.set(d * 0.3, d * 1.25, d * 0.62); v.controls.target.set(-1.5, 2, 2); v.controls.update();
+  v.camera.position.lerp(v.controls.target, 0.08); v.controls.update(); // the app's front view, a little closer
   v.render(); window.__ogReady = true;
 } else {
   try { view = (await import('./view3d.js')).createView($('view')); } catch (err) { // no WebGL or no CDN: all but the 3D view works

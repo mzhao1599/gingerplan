@@ -12,7 +12,8 @@ export function createView(canvas, { auto = true, still = false, snow: showSnow 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.autoRotate = auto; controls.autoRotateSpeed = 1.6; controls.enablePan = false;
   controls.maxPolarAngle = Math.PI * 0.49;
-  canvas.addEventListener('pointerdown', () => { controls.autoRotate = false; });
+  let spin = 0, touched = false;
+  canvas.addEventListener('pointerdown', () => { touched = true; controls.autoRotate = false; });
   scene.add(new THREE.HemisphereLight(0xfff4e6, 0x8a6f5a, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-30, 60, 40); scene.add(sun);
   const group = new THREE.Group(); scene.add(group);
@@ -85,8 +86,10 @@ export function createView(canvas, { auto = true, still = false, snow: showSnow 
     const snow = new THREE.Mesh(new THREE.CircleGeometry(size * 1.1, 64), snowMat);
     snow.rotation.x = -Math.PI / 2; snow.position.y = -0.05; if (showSnow) group.add(snow);
     const peak = house.peakCm, d = size * 1.75 + peak;
-    camera.position.set(d * 0.62, d * 0.55 + peak * 0.3, d * 0.78);
-    controls.target.set(0, peak * 0.35, 0); controls.update();
+    // high and from the front (plan y = 0 side), so a letter reads the right way round before the slow turn starts
+    camera.position.set(d * 0.13, d * 0.92 + peak * 0.3, d * 0.95);
+    controls.target.set(0, peak * 0.2, d * 0.04); controls.update();
+    controls.autoRotate = false; clearTimeout(spin); if (auto && !touched) spin = setTimeout(() => { controls.autoRotate = !touched; }, 4000);
   }
 
   const loop = () => { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); };

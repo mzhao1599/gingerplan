@@ -6,6 +6,8 @@ const star = () => Array.from({ length: 10 }, (_, i) => {
   return [+(6 + r * Math.cos(a)).toFixed(3), +(6 + r * Math.sin(a)).toFixed(3)];
 });
 
+export const MAX_CORNERS = 60; // a drawn footprint (and a share link) has at most this many corners
+
 export const PRESETS = {
   Cottage: [[0, 0], [8, 0], [8, 5], [0, 5]],
   L: [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]],
@@ -17,7 +19,7 @@ export const PRESETS = {
 
 export function shapeFor(spec) {
   if (spec.letter) { const r = letterRings(spec.letter); return r && { ...r, label: spec.letter.toUpperCase() }; }
-  if (spec.preset && PRESETS[spec.preset]) return { outer: PRESETS[spec.preset], holes: [], label: spec.preset };
+  if (spec.preset && Object.hasOwn(PRESETS, spec.preset)) return { outer: PRESETS[spec.preset], holes: [], label: spec.preset };
   if (spec.points && spec.points.length >= 3) return { outer: spec.points, holes: [], label: 'Your shape' };
   return null;
 }

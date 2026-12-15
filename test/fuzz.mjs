@@ -1,5 +1,5 @@
-// Fuzz: random polygons of five kinds, each solved by the library and compared with the brute-force oracle.
-//   node test/fuzz.mjs [count=2400] [seed=1]     prints one line per kind and a summary; exits 1 on any wrong roof
+// Fuzz: random polygons of ten kinds (five exact, five with float noise), each solved by the library and compared with the brute-force oracle.
+//   node test/fuzz.mjs [count=2400] [seed=1]     prints one line per kind and a summary; exits 1 on any wrong roof or a noisy kind under 99% agree
 // A case "agrees" when every sample point's roof height is within TOL of the oracle's. The oracle itself sometimes
 // mishandles near-ties left by its jitter (it loses or keeps a loop it shouldn't); so a disagreement is re-run with up
 // to two more runs with other jitter (3e-4, then 1e-6 of the size), finer steps and other seeds, and the case agrees if any oracle run agrees. Retries are counted and reported. "Refused" means the library said

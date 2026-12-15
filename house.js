@@ -4,12 +4,13 @@ import { hipRoof } from './lib/straight-skeleton.mjs';
 const ringArea = P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 export const seamName = k => { let s = ''; k++; while (k > 0) { k--; s = String.fromCharCode(65 + (k % 26)) + s; k = Math.floor(k / 26); } return s; };
 
-// shape: { outer, holes } in any units; opts: { widthCm (x extent), wallCm, pitchDeg }
-export function buildHouse(shape, { widthCm, wallCm, pitchDeg }) {
+// shape: { outer, holes } in any units; opts: { sizeCm (the footprint's longer side), wallCm, pitchDeg }
+export function buildHouse(shape, { sizeCm, wallCm, pitchDeg }) {
   const all = [shape.outer, ...(shape.holes || [])].flat();
   const minx = Math.min(...all.map(p => p[0])), maxx = Math.max(...all.map(p => p[0])), miny = Math.min(...all.map(p => p[1]));
-  if (!(maxx > minx)) return { ok: false, reason: 'the shape has no width' };
-  const k = widthCm / (maxx - minx), fit = P => P.map(([x, y]) => [(x - minx) * k, (y - miny) * k]);
+  const maxy = Math.max(...all.map(p => p[1]));
+  if (!(maxx > minx && maxy > miny)) return { ok: false, reason: 'the shape has no width' };
+  const k = sizeCm / Math.max(maxx - minx, maxy - miny), fit = P => P.map(([x, y]) => [(x - minx) * k, (y - miny) * k]);
   const slope = Math.tan(pitchDeg * Math.PI / 180);
   const roof = hipRoof(fit(shape.outer), { holes: (shape.holes || []).map(fit), slope });
   if (!roof.ok) return { ok: false, reason: roof.reason };
@@ -46,7 +47,7 @@ export function buildHouse(shape, { widthCm, wallCm, pitchDeg }) {
   for (const s of seams) icing.push([P3(s.a), P3(s.b)]);
   for (const w of walls) icing.push([[...w.a, top], [...w.b, top]], [[...w.a, 0], [...w.a, top]]);
   return {
-    ok: true, walls, roofs, seams, pitchDeg, wallCm, widthCm,
+    ok: true, walls, roofs, seams, pitchDeg, wallCm, scale: k, widthCm: (maxx - minx) * k,
     depthCm: Math.max(...N.map(n => n.y)), peakCm: top + roof.height * slope,
     footprint: roof.rings, roof3d: roof.faces.map(f => f.nodes.map(P3)), icing,
   };
@@ -87,6 +88,12 @@ export function pack(pieces, W, H, gap = 0.6) {
     if (!placed) sheets.push({ shelves: [{ x: it.w + gap, y: 0, h: it.h }], items: [{ ...it, x: 0, y: 0 }] });
   }
   return { sheets: sheets.map(s => s.items), tooBig };
+}
+
+// the dough count: pieces that fit go on W x H sheets; a piece bigger than a sheet is named, never counted as one
+export function doughText(pieces, W = 30, H = 40) {
+  const { sheets, tooBig } = pack(pieces, W, H, 1), n = sheets.length;
+  return `about ${n} dough sheet${n === 1 ? '' : 's'} (${W} × ${H} cm)` + (tooBig.length ? `, plus ${tooBig.map(p => p.name).join(' ')} rolled out separately (bigger than a sheet)` : '');
 }
 
 export function piecesOf(house) {

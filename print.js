@@ -1,6 +1,6 @@
 // True-size printable templates: every piece labelled, matching seam letters, a 10 cm check bar on every page.
 // Everything is drawn in an SVG whose user unit is 1 mm (width="..mm" + viewBox in mm), so print at 100% = true size.
-import { pack, piecesOf } from './house.js';
+import { doughText, pack, piecesOf } from './house.js';
 
 export const PAPER = { A4: { w: 210, h: 297, css: 'A4' }, Letter: { w: 215.9, h: 279.4, css: 'letter' } };
 const M = 7, HEAD = 10, FOOT = 16; // margins (most printers reach 6.35 mm) and bands, mm
@@ -9,7 +9,7 @@ const f = v => +v.toFixed(2);
 
 function checkBar(W, H) {
   const y = H - 12, ticks = Array.from({ length: 11 }, (_, i) => `<line x1="${i * 10}" y1="${y}" x2="${i * 10}" y2="${y + (i % 5 ? 2.5 : 4)}" stroke="#000" stroke-width="0.25"/>`).join('');
-  return `<g class="checkbar"><rect id="checkbar" x="0" y="${y - 4}" width="100" height="4" fill="#000"/>${ticks}
+  return `<g class="checkbar"><rect class="bar" x="0" y="${y - 4}" width="100" height="4" fill="#000"/>${ticks}
 <text x="103" y="${y - 0.6}" font-size="3.1">← this bar must measure exactly 10 cm.</text>
 <text x="103" y="${y + 3.6}" font-size="2.7" fill="#444">If not, print again at 100% / "Actual size" (not "Fit to page").</text></g>`;
 }
@@ -80,7 +80,6 @@ function plan(house, x0, y0, W, H) {
 export function buildPrint(house, paperName, title) {
   const paper = PAPER[paperName], W = paper.w - 2 * M, H = paper.h - 2 * M, AH = H - HEAD - FOOT;
   const pieces = piecesOf(house), { sheets, tooBig } = pack(pieces, W / 10, AH / 10, 0.5);
-  const dough = pack(pieces, 30, 40, 1);
   const tiles = [];
   for (const p of tooBig) { // a piece bigger than the paper: split across pages, to be taped together
     const o = (() => { const xs = p.poly.map(q => q[0]), ys = p.poly.map(q => q[1]); return { pts: p.poly.map(([x, y]) => [x - Math.min(...xs), y - Math.min(...ys)]), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; })();
@@ -92,7 +91,7 @@ export function buildPrint(house, paperName, title) {
   // page 1: what you are making, how to put it together, the plan
   const lines = [
     `${esc(title)} · ${house.widthCm.toFixed(1)} × ${house.depthCm.toFixed(1)} cm footprint · walls ${house.wallCm.toFixed(1)} cm · roof ${house.pitchDeg}° · peak ${house.peakCm.toFixed(1)} cm`,
-    `${house.walls.length} walls (W) + ${house.roofs.length} roof pieces (R) = ${pieces.length} pieces · ${house.seams.length} roof seams (red letters) · about ${dough.sheets.length + dough.tooBig.length} dough sheet${dough.sheets.length + dough.tooBig.length === 1 ? '' : 's'} of 30 × 40 cm`,
+    `${house.walls.length} walls (W) + ${house.roofs.length} roof pieces (R) = ${pieces.length} pieces · ${house.seams.length} roof seams (red letters) · ${doughText(pieces)}`,
     '1. Cut every piece out of paper on its outline. Lay it on rolled dough (5 mm), cut round it, bake, let cool flat.',
     '2. Stand the walls on the plan below: wall labels show their neighbours (W2 → means the next wall is W2).',
     '3. Each roof piece R sits on top of the wall with the same number. Join roof pieces where the red letters match (A to A).',
@@ -113,5 +112,5 @@ export function buildPrint(house, paperName, title) {
 `;
     out.push(svg(inner, 2 + sheets.length + i, `${p.name} part ${r * nx + c + 1}/${nx * ny} (row ${r + 1}, col ${c + 1}): trim at the dashes, tape edge to edge`));
   });
-  return { html: out.join(''), pages, css: paper.css, dough: dough.sheets.length + dough.tooBig.length, tiled: tooBig.map(p => p.name) };
+  return { html: out.join(''), pages, css: paper.css, tiled: tooBig.map(p => p.name) };
 }
