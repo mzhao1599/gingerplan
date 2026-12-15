@@ -2,7 +2,7 @@
 //   node test/fuzz.mjs [count=2400] [seed=1]     prints one line per kind and a summary; exits 1 on any wrong roof
 // A case "agrees" when every sample point's roof height is within TOL of the oracle's. The oracle itself sometimes
 // mishandles near-ties left by its jitter (it loses or keeps a loop it shouldn't); so a disagreement is re-run with up
-// to two more jitter seeds, and the case agrees if any oracle run agrees. Retries are counted and reported. "Refused" means the library said
+// to two more runs with other jitter (3e-4, then 1e-6 of the size), finer steps and other seeds, and the case agrees if any oracle run agrees. Retries are counted and reported. "Refused" means the library said
 // ok: false (allowed, counted, never silently wrong). "Wrong" = library said ok but the oracle disagrees.
 import { straightSkeleton } from '../lib/straight-skeleton.mjs';
 import { cellsToRings, letterRings, LETTERS } from '../font.js';
@@ -17,7 +17,8 @@ export const KINDS = {
   spiky(r) {
     const n = 8 + Math.floor(r() * 23), a = Array.from({ length: n }, () => r() * Math.PI * 2).sort((x, y) => x - y);
     for (let i = 1; i < n; i++) if (a[i] - a[i - 1] < 0.01) a[i] = a[i - 1] + 0.01;
-    if (a[n - 1] > a[0] + Math.PI * 2 - 0.01) return KINDS.spiky(r); // wrapped round: draw again
+    const gaps = a.map((x, i) => (i ? x - a[i - 1] : x + Math.PI * 2 - a[n - 1]));
+    if (Math.min(...gaps) < 0.01 || Math.max(...gaps) >= Math.PI) return KINDS.spiky(r); // not a star round the origin: draw again
     return { outer: a.map(t => { const R = 0.15 + 0.85 * r(); return [R * Math.cos(t), R * Math.sin(t)]; }) };
   },
   // random polyomino on an integer grid (often with holes): every tie there is
@@ -105,7 +106,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const kind = kinds[i % kinds.length], shape = KINDS[kind](r);
     let res = runCase(shape, r), tries = 1;
     const good = q => q.ok && q.worst <= TOL && !q.missing;
-    while (res.ok && !good(res) && tries < 3) { const q = runCase(shape, mulberry(seed * 1000 + i * 7 + tries++)); if (good(q) || q.worst < res.worst) res = q; }
+    while (res.ok && !good(res) && tries < 3) { const q = runCase(shape, mulberry(seed * 1000 + i * 7 + tries), { jitter: [0, 3e-4, 1e-6][tries++], steps: 1500 }); if (good(q) || q.worst < res.worst) res = q; }
     const s = per[kind] ??= { cases: 0, agree: 0, refused: 0, wrong: 0, worst: 0, ms: [], n: 0, reasons: {}, retried: 0 };
     if (tries > 1 && good(res)) s.retried++;
     s.cases++; s.ms.push(res.ms); s.n = Math.max(s.n, res.n);
