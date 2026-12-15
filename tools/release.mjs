@@ -26,7 +26,7 @@ if (html.split('const RELEASE = false;').length !== 2) die('index.html must hold
 
 // What ships: every tracked file of the repo (git ls-files), except dev-only folders and docs. New files that are
 // not yet added are named in a warning and left out (a scratch file never ships by accident). Outside git: every file.
-const SKIP = /^(test|tools|dist|test-out|node_modules)\/|^\.|\/\.|\.md$|^index\.html$/;
+const SKIP = /^(test|tools|docs|dist|test-out|node_modules)\/|^\.|\/\.|\.md$|^index\.html$/;
 const walk = (root, d = '') => readdirSync(join(root, d)).flatMap(f => statSync(join(root, d, f)).isDirectory() ? walk(root, posix.join(d, f)) : [posix.join(d, f)]);
 const ls = (...a) => execFileSync('git', ['-C', SRC, 'ls-files', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
 const ships = f => !SKIP.test(f) && existsSync(join(SRC, f));
