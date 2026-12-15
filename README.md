@@ -129,9 +129,10 @@ of freezing a page; raise it if you can wait.
   (refused with a reason).
 - All edges move at the same speed (unweighted skeleton), so every roof face has the same pitch.
 - Two opposite edges meeting tip-on at a single point with nothing between them (a 360° slit) is refused.
-- Big random polygons are sometimes refused (seen: 1 of 20 at 1000 corners, 1 of 6 at 2000; 0 of 30 at 200 and
-  400): near-coincidences at the tolerance can't always be snapped consistently. The refusal says so; it is never
-  a wrong roof.
+- Big random polygons: near-coincidences right at the tolerance can't always be snapped consistently, so a refused
+  build is retried at 100 x, 1/100 x and 1/10,000 x the tolerance. Measured: 0 of 20 refused at 1000 corners
+  (1 needed a retry), 0 of 6 at 2000 (1 needed a retry; slowest 20 s with the retries). A refusal, if one ever
+  happens, says why; it is never a wrong roof.
 - Points are `[x, y]` pairs of finite numbers (numeric strings are converted).
 
 ## Running it
