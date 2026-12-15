@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gingerplan: a gingerbread house of any shape, with true-size templates</title>
+<meta name="description" content="Draw any footprint or type a letter. Get a gingerbread house with an exact hip roof, a 3D preview and true-size printable templates with matching seam letters.">
+<!-- Social card. Crawlers don't run JS, so the address is written out here. og.png is made from the page's ?og view
+     (1200 x 630); tools/release.mjs also copies it to the dist root. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gingerplan">
+<meta property="og:title" content="Gingerplan: bake a gingerbread house in the shape of any letter">
+<meta property="og:description" content="Type a letter or draw a footprint. Get the exact hip roof, a 3D preview and true-size templates to print and cut.">
+<meta property="og:url" content="https://maxzhao.us/gingerplan/">
+<meta property="og:image" content="https://maxzhao.us/gingerplan/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A gingerbread house shaped like the letter G, with icing on every roof seam">
+<link rel="canonical" href="https://maxzhao.us/gingerplan/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 8 8 2l7 6v7H1z' fill='%23b8743a'/%3E%3Cpath d='M1 8 8 2l7 6' fill='none' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gingerplan: bake a gingerbread house in the shape of any letter">
+<meta name="twitter:description" content="Type a letter or draw a footprint. Exact hip roof, 3D preview, true-size templates.">
+<meta name="twitter:image" content="https://maxzhao.us/gingerplan/og.png">
+<script type="importmap" id="cdnmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<style>
+:root { --ink: #2b1d14; --soft: #6b5a4c; --line: #e3d6c6; --bg: #fbf6ee; --card: #fffdf9; --acc: #a8431f; --acc2: #8a3418; --icing: #b0122b; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+header { padding: 14px 16px 2px; max-width: 1180px; margin: 0 auto; }
+h1 { margin: 0; font: 700 1.75rem Georgia, "Times New Roman", serif; }
+.sub { margin: 2px 0 0; color: var(--soft); font-size: .95rem; }
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 8px 12px 20px; max-width: 1180px; margin: 0 auto; }
+@media (min-width: 900px) { main { grid-template-columns: 400px minmax(0, 1fr); align-items: start; } #viewcard { position: sticky; top: 10px; } }
+@media (max-width: 699px) { #viewcard { order: -1; } } /* on a phone the house comes first, the controls under it */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+h2 { font-size: 1rem; margin: 0 0 6px; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+button, select { font: inherit; font-size: .92rem; font-weight: 600; border-radius: 9px; padding: 7px 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; min-height: 44px; }
+button.go { background: var(--acc); color: #fff; border-color: var(--acc); }
+button.go:active { background: var(--acc2); }
+button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+#presets button { border-radius: 999px; font-weight: 500; padding: 6px 11px; min-width: 44px; }
+input[type=range] { height: 32px; }
+#letter { width: 4.2em; font: 700 1.1rem system-ui, sans-serif; text-align: center; text-transform: uppercase; padding: 6px; border: 1px solid var(--line); border-radius: 9px; min-height: 44px; }
+#pad { display: block; width: 100%; max-width: 380px; aspect-ratio: 1; margin: 8px auto 0; border: 1.5px dashed #cdbba5; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; user-select: none; }
+label.s { display: grid; grid-template-columns: 7.2em 1fr 4.2em; align-items: center; gap: 8px; margin-top: 6px; font-size: .9rem; color: var(--soft); }
+label.s output { text-align: right; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; }
+#view { display: block; width: 100%; aspect-ratio: 5 / 4; border-radius: 10px; background: linear-gradient(#dfeaf3, #f7f3ec); touch-action: none; }
+#facts { margin: 8px 0 0; font-size: .9rem; color: var(--soft); min-height: 2.6em; }
+#facts b { color: var(--ink); }
+#msg { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: #fde9e2; color: #7a2410; font-size: .9rem; }
+#msg:empty { display: none; }
+.hint { color: var(--soft); font-size: .85rem; margin: 6px 0 0; }
+details { margin-top: 10px; font-size: .92rem; }
+summary { cursor: pointer; font-weight: 600; }
+footer { padding: 0 16px 24px; color: var(--soft); font-size: .85rem; max-width: 1180px; margin: 0 auto; }
+a { color: var(--acc2); }
+#print { display: none; }
+@media print {
+  body > *:not(#print) { display: none !important; }
+  body { background: #fff; }
+  #print { display: block; }
+  #print .page { page-break-after: always; break-after: page; padding: 7mm 7mm 6.5mm; } /* 0.5 mm short of the paper: no blank spill-over page */
+  #print .page:last-child { page-break-after: auto; break-after: auto; }
+  #print svg { display: block; }
+}
+body.og { width: 1200px; height: 630px; overflow: hidden; background: linear-gradient(135deg, #fbf1e2, #f3dcc0); }
+body.og > *:not(#ogcard) { display: none !important; }
+#ogcard { display: none; }
+body.og #ogcard { display: grid; grid-template-columns: 640px 1fr; height: 630px; align-items: center; }
+#ogcard canvas { width: 640px; height: 630px; }
+#ogcard h2 { font: 700 76px Georgia, serif; margin: 0; color: #4a2812; }
+#ogcard p { font-size: 33px; line-height: 1.25; margin: 14px 40px 0 0; color: #5d3a22; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gingerplan</h1>
+  <p class="sub">Draw any footprint or type a letter. Get a gingerbread house with an exact hip roof and true-size templates to print and cut.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>1. Footprint</h2>
+    <div class="row" id="presets"></div>
+    <div class="row"><label for="letter">or a letter</label><input id="letter" maxlength="1" autocomplete="off" placeholder="A–Z" aria-label="Type a letter or digit"><button id="draw">Draw your own</button></div>
+    <svg id="pad" viewBox="-0.6 -0.6 13.2 13.2" role="img" aria-label="Footprint: tap grid points to draw"></svg>
+    <p class="hint" id="padhint">Red lines are the roof seams.</p>
+    <div class="row" id="drawrow" hidden><button id="undo">Undo</button><button id="close" class="go">Close the shape</button><label><input type="checkbox" id="snap" checked> snap to grid</label></div>
+    <h2 style="margin-top:12px">2. Size</h2>
+    <label class="s" title="the footprint's longer side">Size<input type="range" id="w" min="10" max="40" step="1"><output id="wo"></output></label>
+    <label class="s">Wall height<input type="range" id="h" min="4" max="15" step="0.5"><output id="ho"></output></label>
+    <label class="s">Roof pitch<input type="range" id="a" min="25" max="60" step="1"><output id="ao"></output></label>
+  </section>
+  <section class="card" id="viewcard">
+    <canvas id="view" aria-label="3D gingerbread house: drag to turn it"></canvas>
+    <p id="facts"></p>
+    <p id="msg" role="status"></p>
+    <div class="row">
+      <select id="paper" aria-label="Paper size"><option>A4</option><option>Letter</option></select>
+      <button id="printbtn" class="go">Print templates</button>
+      <button id="share">Copy share link</button>
+    </div>
+    <details>
+      <summary>Honest notes</summary>
+      <ul>
+        <li><b>Hip roofs only.</b> Every side of the roof slopes up from a wall at the same pitch (no gables, no flat tops). The roof is the exact straight skeleton of the footprint, computed and self-checked in your browser.</li>
+        <li><b>No overhang.</b> Roof pieces end at the wall line. Icing hides the joint.</li>
+        <li><b>Dough thickness is not subtracted.</b> Pieces are drawn at the footprint line. With 5 mm dough, let walls overlap at the corners (or trim 5 mm off one end of each wall).</li>
+        <li><b>Letters are block letters</b> on a 5 × 5 grid. Letters with holes (A, B, D, O, P, Q, R…) get a courtyard.</li>
+        <li>Very thin or spiky shapes make slivers that are hard to cut and bake. Check the plan before you roll dough.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+<footer>The roof is the straight skeleton (Aichholzer and Aurenhammer), from a zero-dependency library in the same repo. Everything runs in your browser. Code (MIT): <a href="https://github.com/mzhao1599/gingerplan">github.com/mzhao1599/gingerplan</a></footer>
+<div id="print"></div>
+<div id="ogcard"><canvas id="ogview" width="640" height="630"></canvas><div><h2>Gingerplan</h2><p>Type a letter. Get a gingerbread house with an exact roof and true-size templates to print.</p></div></div>
+<script>
+// Versioned module URLs: bump VERSION on every deploy. Every module in MODULES loads as name.js?v=VERSION through
+// the import map, so a page never mixes files from two deploys. tools/release.mjs sets RELEASE = true in
+// dist/index.html: a release keeps every file under r/<VERSION>/, so relative imports stay inside one deploy by path.
+const VERSION = '2026-12-15.1';
+const RELEASE = true;
+const MODULES = ['app.js', 'house.js', 'print.js', 'shapes.js', 'share.js', 'font.js', 'view3d.js', 'lib/straight-skeleton.mjs'];
+function oops(err) {
+  console.error('gingerplan:', err);
+  const s = document.getElementById('msg'), text = String(err && (err.message || err));
+  if (!s) return;
+  s.textContent = /does not provide an export|import not found|binding name|dynamically imported module|Importing a module script failed|could not load/i.test(text)
+    ? 'The page was just updated, or a file failed to load. Reload the page.' : 'Something went wrong (details in the browser console). Reload the page if it stops working.';
+}
+addEventListener('error', e => oops(e.error || e.message));
+addEventListener('unhandledrejection', e => oops(e.reason));
+const map = JSON.parse(document.getElementById('cdnmap').textContent);
+if (!RELEASE) for (const m of MODULES) map.imports[`./${m}`] = `./${m}?v=${VERSION}`;
+document.getElementById('cdnmap').remove();
+document.head.append(Object.assign(document.createElement('script'), { type: 'importmap', textContent: JSON.stringify(map) }));
+document.body.append(Object.assign(document.createElement('script'), { type: 'module', src: RELEASE ? `./r/${VERSION}/app.js` : `./app.js?v=${VERSION}`, onerror: () => oops(new Error('app.js could not load')) }));
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "gingerplan",
+  "version": "1.0.0",
+  "description": "Gingerbread houses of any footprint, and a zero-dependency straight-skeleton (hip roof) library",
+  "type": "module",
+  "exports": { "./straight-skeleton": "./lib/straight-skeleton.mjs" },
+  "scripts": {
+    "test": "node test/check.mjs && node test/app.mjs && node test/fuzz.mjs 2400 1",
+    "serve": "python3 tools/serve.py 8823"
+  },
+  "license": "MIT",
+  "private": true
+}
