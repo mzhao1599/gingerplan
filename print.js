@@ -3,7 +3,7 @@
 import { pack, piecesOf } from './house.js';
 
 export const PAPER = { A4: { w: 210, h: 297, css: 'A4' }, Letter: { w: 215.9, h: 279.4, css: 'letter' } };
-const M = 10, HEAD = 11, FOOT = 17; // margins and bands, mm
+const M = 7, HEAD = 10, FOOT = 16; // margins (most printers reach 6.35 mm) and bands, mm
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const f = v => +v.toFixed(2);
 
@@ -110,8 +110,8 @@ export function buildPrint(house, paperName, title) {
     const inner = `<defs><clipPath id="clip${i}"><rect x="0" y="${HEAD}" width="${W}" height="${AH}"/></clipPath></defs>
 <g clip-path="url(#clip${i})">${drawPiece(p, o.pts, o.w, o.h, -x0, HEAD - y0)}</g>
 <rect x="0" y="${HEAD}" width="${W}" height="${AH}" fill="none" stroke="#777" stroke-width="0.3" stroke-dasharray="2 1.5"/>
-<text x="${W / 2}" y="${HEAD + AH + 3.5}" font-size="3" text-anchor="middle">${p.name} is bigger than the paper: part ${r * nx + c + 1} of ${nx * ny} (row ${r + 1}, column ${c + 1}). Trim to the dashed line and tape the parts edge to edge.</text>`;
-    out.push(svg(inner, 2 + sheets.length + i, `${p.name}, part ${r * nx + c + 1} of ${nx * ny}`));
+`;
+    out.push(svg(inner, 2 + sheets.length + i, `${p.name} part ${r * nx + c + 1}/${nx * ny} (row ${r + 1}, col ${c + 1}): trim at the dashes, tape edge to edge`));
   });
   return { html: out.join(''), pages, css: paper.css, dough: dough.sheets.length + dough.tooBig.length, tiled: tooBig.map(p => p.name) };
 }

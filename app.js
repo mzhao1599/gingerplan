@@ -3,7 +3,6 @@ import { buildPrint } from './print.js';
 import { PRESETS, shapeFor } from './shapes.js';
 import { encode, decode } from './share.js';
 import { LETTERS } from './font.js';
-import { createView } from './view3d.js';
 
 const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -150,6 +149,7 @@ let view;
 if (new URLSearchParams(location.search).has('og')) {
   // ?og: the page becomes the 1200 x 630 social card (og.png comes from a headless screenshot of it)
   document.body.classList.add('og');
+  const { createView } = await import('./view3d.js');
   const v = createView($('ogview'), { auto: false, still: true, snow: false });
   const s = shapeFor({ letter: new URLSearchParams(location.search).get('og') || 'G' });
   const hs = buildHouse(s, { widthCm: 24, wallCm: 6, pitchDeg: 40 });
@@ -157,10 +157,10 @@ if (new URLSearchParams(location.search).has('og')) {
   const d = 46; v.camera.position.set(d * 0.3, d * 1.25, d * 0.62); v.controls.target.set(-1.5, 2, 2); v.controls.update();
   v.render(); window.__ogReady = true;
 } else {
-  try { view = createView($('view')); } catch (err) { // no WebGL: everything but the 3D preview still works
+  try { view = (await import('./view3d.js')).createView($('view')); } catch (err) { // no WebGL or no CDN: all but the 3D view works
     console.warn('gingerplan: no 3D preview', err);
     view = { show() {} };
-    $('view').replaceWith(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'This browser cannot show the 3D preview (no WebGL). The plan and the templates still work.' }));
+    $('view').replaceWith(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'The 3D preview is not available here (no WebGL, or three.js did not load). The plan and the templates still work.' }));
   }
   const fromLink = decode(location.hash);
   state = { ...DEFAULT, ...(fromLink.letter || fromLink.preset || fromLink.points ? { letter: undefined } : {}), ...fromLink };
