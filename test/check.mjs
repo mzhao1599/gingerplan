@@ -58,11 +58,23 @@ const hole = straightSkeleton([[0, 0], [4, 0], [4, 4], [0, 4]], { holes: [[[5, 5
 if (hole.ok) fail('hole outside accepted'); else console.log(`  hole outside      refused: ${hole.reason}`);
 
 console.log('4. fuzz regressions');
-for (const f of ['regress-sliver-loop.json', 'regress-split-near-end.json']) {
+for (const f of ['regress-sliver-loop.json', 'regress-split-near-end.json', 'regress-rstar200.json']) {
   const s = JSON.parse(readFileSync(new URL(f, import.meta.url)));
-  const r = audit(f, s.outer, s.holes || []);
+  const r = audit(f, s.outer || s, s.holes || []);
   if (r) console.log(`  ${f} ok (${r.n} walls)`);
 }
+
+console.log('4b. near-ties (break-it repros): solved, not refused');
+const mid = 10.37;
+for (const [name, P] of Object.entries({
+  'rect 20x10, corner +1e-7': [[0, 0], [20, 0], [20, 10 + 1e-7], [0, 10]],
+  'lon/lat rect, 1e-7 noise': [[-122.1700001, 37.4300002], [-122.1600003, 37.4300001], [-122.1600001, 37.4400002], [-122.1700002, 37.4400001]],
+  'flat reflex 1e-7': [[0, 0], [10, 1e-7], [20, 0], [20, 10], [0, 10]],
+  'L, tilt 1e-3': [[0, 0], [mid, 5e-4], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20]],
+})) { const r = audit(name, P); if (r) console.log(`  ${name.padEnd(26)} ok (${r.n} walls, planar ${r.planar.toExponential(1)})`); }
+const huge = Array.from({ length: 1001 }, (_, i) => [Math.cos(i * 2 * Math.PI / 1001), Math.sin(i * 2 * Math.PI / 1001)]);
+if (straightSkeleton(huge).ok) fail('maxCorners not enforced'); else console.log('  1001 corners refused at once (maxCorners)');
+for (const slope of [NaN, 0, -1, Infinity]) if (hipRoof([[0, 0], [1, 0], [0, 1]], { slope }).ok) fail(`slope ${slope} accepted`);
 
 console.log('5. timings (one run each; includes the self-check)');
 const big = [];

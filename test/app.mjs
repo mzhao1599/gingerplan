@@ -28,6 +28,7 @@ for (const spec of specs) for (const [w, h, a] of [[24, 8, 45], [12, 5, 30], [40
   for (const paper of ['A4', 'Letter']) {
     const doc = buildPrint(hs, paper, 'test'), bars = doc.html.match(/<rect class="bar" x="0" y="[\d.]+" width="100" height="4"/g) || [];
     if (bars.length !== doc.pages) fail(`${tag} ${paper}: ${bars.length} check bars on ${doc.pages} pages`);
+    if (doc.pages > 60) fail(`${tag} ${paper}: ${doc.pages} pages (over the app's 60-page cap)`);
   }
   const { sheets, tooBig } = pack(piecesOf(hs), 19, 25);
   const placed = sheets.flat().length + tooBig.length;

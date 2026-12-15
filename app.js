@@ -132,6 +132,7 @@ function update() {
 // ---------------------------------------------------------------- print and share
 function preparePrint(paper) {
   const doc = buildPrint(house, paper, shape.label);
+  if (doc.pages > MAX_PAGES) return doc; // too many to print: the caller says so, nothing is put in the page
   $('print').innerHTML = doc.html;
   let st = $('pagesize'); if (!st) { st = document.createElement('style'); st.id = 'pagesize'; document.head.append(st); }
   st.textContent = `@page { size: ${doc.css}; margin: 0; }`;

@@ -28,7 +28,7 @@ import { straightSkeleton, hipRoof } from './lib/straight-skeleton.mjs';
 const outer = [[0, 0], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20]];   // any orientation
 const holes = [];                                                     // optional: inner rings
 
-const sk = straightSkeleton(outer, { holes });   // options: holes, tolerance (1e-8), maxCorners (2000)
+const sk = straightSkeleton(outer, { holes });   // options: holes, tolerance (1e-8), maxCorners (1000)
 if (!sk.ok) console.log('refused:', sk.reason);   // never a wrong answer: a refusal says why
 
 sk.nodes   // [{ x, y, t }]   t = time the wavefront reached this point (= height at slope 1)
@@ -119,8 +119,9 @@ Measured on an Apple laptop with load average about 4 on 10 cores (one run each,
 | random star polygon (median of 10 / 20 / 6) | 500 / 1000 / 2000 | 0.36 s / 1.3 s / 8.7 s |
 
 Each corner keeps its next event, so only the wavefront near a change is re-solved; the batch step still looks at
-the whole region, so time grows about as n² (roughly 4–6× per doubling above). Inputs over `maxCorners` (default
-2000) are refused at once with a message, instead of freezing a page; raise it if you can wait.
+the whole region, so time grows faster than n (measured ×3.6 from 500 to 1000 corners, ×6.7 from 1000 to 2000;
+slowest 2000-corner run 14.7 s). Inputs over `maxCorners` (default 1000) are refused at once with a message instead
+of freezing a page; raise it if you can wait.
 
 ### Limits
 
