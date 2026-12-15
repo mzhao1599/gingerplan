@@ -58,7 +58,7 @@ const hole = straightSkeleton([[0, 0], [4, 0], [4, 4], [0, 4]], { holes: [[[5, 5
 if (hole.ok) fail('hole outside accepted'); else console.log(`  hole outside      refused: ${hole.reason}`);
 
 console.log('4. fuzz regressions');
-for (const f of ['regress-sliver-loop.json', 'regress-oracle-tie.json']) {
+for (const f of ['regress-sliver-loop.json', 'regress-split-near-end.json']) {
   const s = JSON.parse(readFileSync(new URL(f, import.meta.url)));
   const r = audit(f, s.outer, s.holes || []);
   if (r) console.log(`  ${f} ok (${r.n} walls)`);

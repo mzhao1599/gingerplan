@@ -47,8 +47,10 @@ export function bruteHeights(rings, samples, steps = 400) {
         if (f >= 0) continue;
         const fp = e.nx * pp[0] + e.ny * pp[1] - e.d - tc;
         if (fp < -1e-12) continue;
-        const pa = pos(a, t), pb = pos(b, t);
-        const s = (pv[0] - pa[0]) * e.dx + (pv[1] - pa[1]) * e.dy, L = (pb[0] - pa[0]) * e.dx + (pb[1] - pa[1]) * e.dy;
+        // was the corner inside the edge's extent at the moment it crossed the line? (f is linear in time between
+        // events, so that moment is found by interpolation; testing at t instead misses splits near a shrinking end)
+        const tx = tc + (t - tc) * fp / (fp - f), qv = pos(v, tx), pa = pos(a, tx), pb = pos(b, tx);
+        const s = (qv[0] - pa[0]) * e.dx + (qv[1] - pa[1]) * e.dy, L = (pb[0] - pa[0]) * e.dx + (pb[1] - pa[1]) * e.dy;
         if (s < 0 || s > L) continue;
         if (!hit || f > hit.f) hit = { kind: 'split', f, v, a, b };
       }

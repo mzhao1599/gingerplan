@@ -64,24 +64,22 @@ steps, events are found by looking (an edge turned inside out, a corner crossed 
 down by bisection, and handled one at a time. `test/fuzz.mjs` compares roof heights at 200 random points per
 polygon over five kinds of random polygons:
 
-| kind | what | cases | agree | refused | library wrong |
+| kind | what | cases | agree | refused | wrong |
 |---|---|---|---|---|---|
-| spiky | random star polygons, 8–30 corners, sharp spikes | 960 | 959 (+1, see below) | 0 | 0 |
+| spiky | random star polygons, 8–30 corners, sharp spikes | 960 | 960 | 0 | 0 |
 | grid | random polyominoes on an integer grid (often with holes) | 960 | 960 | 0 | 0 |
 | letter | block letters, scaled, turned by exact or odd angles | 960 | 960 | 0 | 0 |
 | regular | regular 3–24-gons, half with a concentric hole | 960 | 960 | 0 | 0 |
 | rooms | rectangles with up to 3 rectangular holes on a grid | 960 | 960 | 0 | 0 |
 
-Two runs of 2400 polygons (seeds 1 and 2, about 55 s each with the oracle). "Agree" means every sample point is
-within 1% of the peak height; the worst agreeing case was 0.35%, typically 0.2% (the oracle's step size and
-jitter). 14 of the 4799 agreeing cases agreed only on an oracle re-run (below).
+Two runs of 2400 polygons (seeds 1 and 2, about 18 s each with the oracle). "Agree" means every sample point is
+within 1% of the peak height; the worst case was 0.55%, typically 0.2% (the oracle's step size and jitter).
 
-The oracle needs a tiny jitter (it cannot do exact ties; that is the library's job), and it occasionally mishandles
-a near-tie that its jitter creates. A disagreement is therefore re-run with two other jitters, and the counts of
-cases that needed a re-run are printed. One spiky polygon still disagreed after the re-runs; on it the oracle agrees
-with the library in only 4 of 10 seeds at one jitter and 8 of 10 at another, and a third, independent event-driven
-solver agreed with the library at all 959 disputed sample points. It is kept as a regression
-(`test/regress-oracle-tie.json`) and `fuzz.mjs` still reports it as a disagreement rather than hiding it.
+The oracle needs a tiny jitter (exact ties are the library's job, not its), and a jittered near-tie can still trip
+it, so a disagreement is re-run with two other jitters; how many cases needed that is printed (1 of 4800). The fuzz
+also caught a bug in the oracle itself: it tested whether a corner was inside an edge's extent at the end of a time
+step instead of at the moment it crossed, and missed a split near an edge's shrinking end. A side-by-side trace of
+both event lists found it; that polygon is kept as `test/regress-split-near-end.json`.
 
 `test/check.mjs` also runs the twelve hard footprints from the kill test (rectangle, L, T, U, plus, H, M, 8-point
 star, comb, a 24-corner random grid polygon, a skewed 12-gon, a 10:1 sliver) and all 36 block letters and digits,
@@ -94,7 +92,7 @@ Measured on an Apple laptop under load (one run each, including the self-check):
 | input | corners | time |
 |---|---|---|
 | typical house (letters, presets) | 4–28 | 0.1–1 ms |
-| random fuzz polygons | up to 48 | median 0.2–0.6 ms (max 8–96 ms: the machine was under load) |
+| random fuzz polygons | up to 48 | median 0.07–0.25 ms, max 4.5 ms |
 | regular 1000-gon (one event, 1000 corners meeting) | 1000 | ~70 ms |
 | spiky star | 400 | ~220 ms |
 | comb of 50 teeth | 200 | ~8 ms |
