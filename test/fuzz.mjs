@@ -59,6 +59,21 @@ export const KINDS = {
   },
 };
 
+// Noisy kinds: the same shapes with every point moved by up to `noise` x size (noise from 1e-10 to 1e-4), as float
+// data from CAD, GPS or a rotation has. Ties become near-ties. Also a lon/lat-sized room far from the origin.
+const NOISE = [1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4];
+const lonlat = r => {
+  const w = 0.002 + 0.01 * r(), h = 0.002 + 0.01 * r(), x = -122.17 + r() * 0.01, y = 37.43 + r() * 0.01, k = r() < 0.5 ? 0.4 + 0.3 * r() : 1;
+  return { outer: k < 1 ? [[x, y], [x + w, y], [x + w, y + h * k], [x + w * k, y + h * k], [x + w * k, y + h], [x, y + h]] : [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] };
+};
+for (const k of ['grid', 'letter', 'regular', 'rooms', 'lonlat']) KINDS[k + '~'] = r => {
+  const clean = (k === 'lonlat' ? lonlat : KINDS[k])(r), noise = NOISE[Math.floor(r() * NOISE.length)];
+  const all = [clean.outer, ...(clean.holes || [])].flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const J = noise * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const move = P => P.map(([x, y]) => [x + J * (r() - 0.5), y + J * (r() - 0.5)]);
+  return { outer: move(clean.outer), holes: (clean.holes || []).map(move), clean, noise };
+};
+
 // Height of the library's roof (slope 1) at (x, y): the face whose footprint contains the point.
 function libHeight(sk, x, y) {
   for (const f of sk.faces) {
@@ -94,7 +109,12 @@ export function runCase(shape, r, { samples = 200, steps = 800, jitter = 1e-4 } 
     if (Number.isNaN(H[i])) { unswept++; return; }
     worst = Math.max(worst, Math.abs(z - H[i]));
   });
-  return { ok: true, ms, n: sk.edges.length, worst: worst / sk.height, step: step / sk.height, missing, unswept, peak: sk.height, events: sk.stats.events };
+  // a noisy shape's roof must also stay within 100 x noise of the exact shape's roof (a much sharper test than 1%)
+  let drift = 0;
+  const c = shape.clean && straightSkeleton(shape.clean.outer, { holes: shape.clean.holes || [] });
+  if (c?.ok) for (const [x, y] of pts) { const a = libHeight(c, x, y), b = libHeight(sk, x, y); if (!Number.isNaN(a) && !Number.isNaN(b)) drift = Math.max(drift, Math.abs(a - b) / size); }
+  return { ok: true, ms, n: sk.edges.length, worst: worst / sk.height, step: step / sk.height, missing, unswept, peak: sk.height, events: sk.stats.events,
+    drift, driftOk: !shape.clean || drift <= 100 * shape.noise + 1e-12 };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -105,13 +125,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (let i = 0; i < count; i++) {
     const kind = kinds[i % kinds.length], shape = KINDS[kind](r);
     let res = runCase(shape, r), tries = 1;
-    const good = q => q.ok && q.worst <= TOL && !q.missing;
+    const good = q => q.ok && q.worst <= TOL && !q.missing && q.driftOk;
     while (res.ok && !good(res) && tries < 3) { const q = runCase(shape, mulberry(seed * 1000 + i * 7 + tries), { jitter: [0, 3e-4, 1e-6][tries++], steps: 1500 }); if (good(q) || q.worst < res.worst) res = q; }
-    const s = per[kind] ??= { cases: 0, agree: 0, refused: 0, wrong: 0, worst: 0, ms: [], n: 0, reasons: {}, retried: 0 };
+    const s = per[kind] ??= { cases: 0, agree: 0, refused: 0, wrong: 0, worst: 0, drift: 0, ms: [], n: 0, reasons: {}, retried: 0 };
     if (tries > 1 && good(res)) s.retried++;
     s.cases++; s.ms.push(res.ms); s.n = Math.max(s.n, res.n);
     if (!res.ok) { s.refused++; s.reasons[res.reason] = (s.reasons[res.reason] || 0) + 1; continue; }
     s.worst = Math.max(s.worst, res.worst);
+    if (shape.noise) s.drift = Math.max(s.drift, res.drift / shape.noise);
     if (good(res)) s.agree++; else { s.wrong++; wrong.push({ i, kind, worst: res.worst, missing: res.missing, shape }); }
   }
   const out = { count, seed, tolerance: '1% of peak height', seconds: +((performance.now() - t0) / 1000).toFixed(1), kinds: {} };
@@ -120,9 +141,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     out.kinds[k] = { cases: s.cases, agree: s.agree, refused: s.refused, wrong: s.wrong, worstErrPctOfPeak: +(s.worst * 100).toFixed(3),
       maxVertices: s.n, msMedian: +s.ms[s.ms.length >> 1].toFixed(2), msMax: +s.ms[s.ms.length - 1].toFixed(2), refusals: s.reasons, agreedOnOracleRetry: s.retried };
     console.log(k.padEnd(8), `${s.agree}/${s.cases} agree (${s.retried} on an oracle retry), ${s.refused} refused, ${s.wrong} wrong; worst ${(s.worst * 100).toFixed(3)}% of peak; ` +
-      `${s.n} corners max; library ${s.ms[s.ms.length >> 1].toFixed(2)} ms median, ${s.ms[s.ms.length - 1].toFixed(2)} ms max`);
+      (k.endsWith('~') ? `drift ${s.drift.toFixed(1)} x noise; ` : '') + `${s.n} corners max; library ${s.ms[s.ms.length >> 1].toFixed(2)} ms median, ${s.ms[s.ms.length - 1].toFixed(2)} ms max`);
   }
   out.wrong = wrong.slice(0, 10).map(w => ({ ...w, shape: JSON.stringify(w.shape) }));
   console.log(JSON.stringify(out));
-  process.exit(wrong.length ? 1 : 0);
+  // noisy kinds must agree in at least 99% of cases (exact kinds: every case is expected to agree, see README)
+  const low = Object.entries(per).filter(([k, s]) => k.endsWith('~') && s.agree < 0.99 * s.cases).map(([k]) => k);
+  if (low.length) console.log('FAIL: under 99% agree:', low.join(' '));
+  process.exit(wrong.length || low.length ? 1 : 0);
 }
