@@ -7,6 +7,8 @@ import { LETTERS } from './font.js';
 const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const DEFAULT = { letter: 'G', w: 24, h: 8, a: 45 };
+const QUERY = new URLSearchParams(location.search);
+const leaveDrawing = () => { drawing = null; $('drawrow').hidden = true; };
 let state = { ...DEFAULT }, drawing = null, house = null, shape = null;
 
 const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); parent?.append(e); return e; };
@@ -69,7 +71,7 @@ function startDrawing() {
 }
 function closeDrawing() {
   if (!drawing || drawing.pts.length < 3) return say('A footprint needs at least 3 corners.');
-  const points = drawing.pts.slice(); drawing = null; $('drawrow').hidden = true;
+  const points = drawing.pts.slice(); leaveDrawing();
   set({ points, letter: undefined, preset: undefined });
 }
 $('draw').addEventListener('click', startDrawing);
@@ -79,14 +81,14 @@ $('close').addEventListener('click', closeDrawing);
 // ---------------------------------------------------------------- footprint choices and sliders
 for (const name of Object.keys(PRESETS)) {
   const b = Object.assign(document.createElement('button'), { textContent: name, type: 'button' });
-  b.addEventListener('click', () => { drawing = null; $('drawrow').hidden = true; set({ preset: name, letter: undefined, points: undefined }); });
+  b.addEventListener('click', () => { leaveDrawing(); set({ preset: name, letter: undefined, points: undefined }); });
   $('presets').append(b);
 }
 $('letter').addEventListener('input', () => {
   const ch = $('letter').value.toUpperCase();
   if (!ch) return;
   if (!LETTERS.includes(ch)) return say(`"${ch}" isn't in the block alphabet: use A–Z or 0–9.`);
-  drawing = null; $('drawrow').hidden = true; set({ letter: ch, preset: undefined, points: undefined });
+  leaveDrawing(); set({ letter: ch, preset: undefined, points: undefined });
 });
 for (const k of ['w', 'h', 'a']) $(k).addEventListener('input', () => set({ [k]: +$(k).value }));
 
@@ -146,12 +148,12 @@ $('share').addEventListener('click', async () => {
 
 // ---------------------------------------------------------------- start
 let view;
-if (new URLSearchParams(location.search).has('og')) {
+if (QUERY.has('og')) {
   // ?og: the page becomes the 1200 x 630 social card (og.png comes from a headless screenshot of it)
   document.body.classList.add('og');
   const { createView } = await import('./view3d.js');
   const v = createView($('ogview'), { auto: false, still: true, snow: false });
-  const s = shapeFor({ letter: new URLSearchParams(location.search).get('og') || 'G' });
+  const s = shapeFor({ letter: QUERY.get('og') || 'G' });
   const hs = buildHouse(s, { widthCm: 24, wallCm: 6, pitchDeg: 40 });
   v.show(hs);
   const d = 46; v.camera.position.set(d * 0.3, d * 1.25, d * 0.62); v.controls.target.set(-1.5, 2, 2); v.controls.update();
@@ -165,7 +167,7 @@ if (new URLSearchParams(location.search).has('og')) {
   const fromLink = decode(location.hash);
   state = { ...DEFAULT, ...(fromLink.letter || fromLink.preset || fromLink.points ? { letter: undefined } : {}), ...fromLink };
   set({});
-  const pp = new URLSearchParams(location.search).get('print'); // ?print=A4|Letter: templates ready for a headless print
+  const pp = QUERY.get('print'); // ?print=A4|Letter: templates ready for a headless print
   if (house && (pp === 'A4' || pp === 'Letter')) { $('paper').value = pp; preparePrint(pp); }
   addEventListener('hashchange', () => { const d = decode(location.hash); if (encode({ ...state, ...d }) !== encode(state)) { drawing = null; state = { w: state.w, h: state.h, a: state.a, ...d }; update(); } });
 }

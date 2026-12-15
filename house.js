@@ -25,7 +25,7 @@ export function buildHouse(shape, { widthCm, wallCm, pitchDeg }) {
   // seams between roof pieces: one letter per shared side (a pair of nodes)
   const seams = [], seamOf = new Map();
   const roofs = roof.faces.map((f, i) => {
-    const e = E[f.edge], L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+    const e = E[f.edge], L = walls[f.edge].len;
     const dx = (e.b[0] - e.a[0]) / L, dy = (e.b[1] - e.a[1]) / L, up = Math.sqrt(1 + slope * slope);
     const flat = f.nodes.map(n => { const px = N[n].x - e.a[0], py = N[n].y - e.a[1]; return [dx * px + dy * py, (-dy * px + dx * py) * up]; });
     const sides = f.nodes.map((n, j) => {
@@ -46,9 +46,9 @@ export function buildHouse(shape, { widthCm, wallCm, pitchDeg }) {
   for (const s of seams) icing.push([P3(s.a), P3(s.b)]);
   for (const w of walls) icing.push([[...w.a, top], [...w.b, top]], [[...w.a, 0], [...w.a, top]]);
   return {
-    ok: true, walls, roofs, seams, slope, pitchDeg, wallCm, widthCm,
+    ok: true, walls, roofs, seams, pitchDeg, wallCm, widthCm,
     depthCm: Math.max(...N.map(n => n.y)), peakCm: top + roof.height * slope,
-    footprint: roof.rings, roof3d: roof.faces.map(f => f.nodes.map(P3)), icing, stats: roof.stats,
+    footprint: roof.rings, roof3d: roof.faces.map(f => f.nodes.map(P3)), icing,
   };
 }
 

@@ -21,7 +21,7 @@ function header(W, text, page, pages) {
 }
 
 const sideLabels = p => p.kind === 'wall'
-  ? [`base`, `${p.w.next} →`, `${p.name.replace('W', 'R')} sits here`, `← ${p.w.prev}`]
+  ? ['base', `${p.w.next} →`, `${p.name.replace('W', 'R')} sits here`, `← ${p.w.prev}`]
   : p.r.sides.map(s => s.kind === 'eave' ? `on top of ${s.label}` : s.label);
 
 // pts in cm, piece frame (y up). ox, oy: top-left of the piece's box on the page (mm). Returns SVG.
@@ -39,9 +39,9 @@ function drawPiece(p, pts, w, h, ox, oy) {
     const mx = (a[0] + b[0]) * 5 + nx * inset, my = (a[1] + b[1]) * 5 + ny * inset;
     let ang = Math.atan2(-uy, ux) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
     const text = labels[i], seam = p.kind === 'roof' && p.r.sides[i].kind === 'seam';
-    const t = seam ? `${text}` : text, size = seam ? fs * 1.25 : fs * 0.85;
-    if (t.length * size * 0.55 > L) return;
-    out += `<text x="${f(ox + mx)}" y="${f(oy + h * 10 - my)}" font-size="${f(size)}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${f(ang)} ${f(ox + mx)} ${f(oy + h * 10 - my)})"${seam ? ' font-weight="700" fill="#b0122b"' : ' fill="#333"'}>${esc(t)}</text>`;
+    const size = seam ? fs * 1.25 : fs * 0.85;
+    if (text.length * size * 0.55 > L) return;
+    out += `<text x="${f(ox + mx)}" y="${f(oy + h * 10 - my)}" font-size="${f(size)}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${f(ang)} ${f(ox + mx)} ${f(oy + h * 10 - my)})"${seam ? ' font-weight="700" fill="#b0122b"' : ' fill="#333"'}>${esc(text)}</text>`;
   });
   // the piece name at the centre of mass
   let A = 0, cx = 0, cy = 0;

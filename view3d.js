@@ -16,6 +16,11 @@ export function createView(canvas, { auto = true, still = false, snow: showSnow 
   scene.add(new THREE.HemisphereLight(0xfff4e6, 0x8a6f5a, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-30, 60, 40); scene.add(sun);
   const group = new THREE.Group(); scene.add(group);
+  // materials are made once and shared; each rebuild disposes only its own geometry
+  const MAT = new Map(), mat = c => MAT.get(c) || MAT.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide, flatShading: true })).get(c);
+  const icing = new THREE.MeshStandardMaterial({ color: ICING, roughness: 0.6 }), outline = new THREE.LineBasicMaterial({ color: ICING });
+  const candy = [0xd6223a, 0x2f8f3a, 0xffffff, 0xf2b705].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 }));
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xfbfdff, roughness: 1 });
 
   function resize() {
     const w = canvas.clientWidth || 300, h = canvas.clientHeight || 240;
@@ -25,12 +30,11 @@ export function createView(canvas, { auto = true, still = false, snow: showSnow 
   resize();
 
   function show(house) {
-    for (const c of [...group.children]) { group.remove(c); c.traverse(o => { o.geometry?.dispose(); }); }
+    const old = new Set(group.children.map(c => c.geometry)); group.clear(); for (const g of old) g?.dispose();
     if (!house) return;
     const xs = house.footprint[0].map(p => p[0]), ys = house.footprint[0].map(p => p[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     const V = ([x, y, z]) => new THREE.Vector3(x - cx, z, -(y - cy)); // plan (x, y), height z  ->  three.js y up
-    const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, side: THREE.DoubleSide, flatShading: true });
     const poly = (pts3, flat, color) => { // a flat piece: triangulate in its own plane
       const tri = THREE.ShapeUtils.triangulateShape(flat.map(([u, v]) => new THREE.Vector2(u, v)), []);
       const g = new THREE.BufferGeometry().setFromPoints(pts3.map(V));
@@ -41,7 +45,7 @@ export function createView(canvas, { auto = true, still = false, snow: showSnow 
     for (const w of house.walls) poly([[...w.a, 0], [...w.b, 0], [...w.b, H], [...w.a, H]], [[0, 0], [w.len, 0], [w.len, H], [0, H]], DOUGH);
     house.roofs.forEach((r, i) => poly(house.roof3d[i], r.flat, ROOF));
     // icing: a tube along every joint and a dot at every corner
-    const r = Math.max(0.12, size * 0.007), icing = new THREE.MeshStandardMaterial({ color: ICING, roughness: 0.6 });
+    const r = Math.max(0.12, size * 0.007);
     const dot = new THREE.SphereGeometry(r * 1.25, 10, 8);
     for (const [a, b] of house.icing) {
       const A = V(a), B = V(b), L = A.distanceTo(B);
@@ -60,7 +64,7 @@ export function createView(canvas, { auto = true, still = false, snow: showSnow 
       const rect = (s0, s1, z0, z1, color) => {
         const g = new THREE.BufferGeometry().setFromPoints([at(s0, z0), at(s1, z0), at(s1, z1), at(s0, z1)]); g.setIndex([0, 1, 2, 0, 2, 3]);
         group.add(new THREE.Mesh(g, mat(color)));
-        const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([at(s0, z0), at(s1, z0), at(s1, z1), at(s0, z1)]), new THREE.LineBasicMaterial({ color: ICING }));
+        const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([at(s0, z0), at(s1, z0), at(s1, z1), at(s0, z1)]), outline);
         group.add(line);
       };
       const unit = Math.min(H * 0.32, size * 0.08);
@@ -68,7 +72,6 @@ export function createView(canvas, { auto = true, still = false, snow: showSnow 
       else if (w.len > unit * 2.2) rect(w.len / 2 - unit * 0.5, w.len / 2 + unit * 0.5, H * 0.45, H * 0.45 + unit, WINDOW);
     }
     // gumdrops along the eaves (decoration)
-    const candy = [0xd6223a, 0x2f8f3a, 0xffffff, 0xf2b705].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 }));
     const drop = new THREE.SphereGeometry(r * 1.9, 12, 10);
     let n = 0;
     for (const w of house.walls) {
@@ -79,15 +82,14 @@ export function createView(canvas, { auto = true, still = false, snow: showSnow 
       }
     }
     // snow
-    const snow = new THREE.Mesh(new THREE.CircleGeometry(size * 1.1, 64), new THREE.MeshStandardMaterial({ color: 0xfbfdff, roughness: 1 }));
+    const snow = new THREE.Mesh(new THREE.CircleGeometry(size * 1.1, 64), snowMat);
     snow.rotation.x = -Math.PI / 2; snow.position.y = -0.05; if (showSnow) group.add(snow);
     const peak = house.peakCm, d = size * 1.75 + peak;
     camera.position.set(d * 0.62, d * 0.55 + peak * 0.3, d * 0.78);
     controls.target.set(0, peak * 0.35, 0); controls.update();
   }
 
-  let raf = 0;
-  const loop = () => { controls.update(); renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
+  const loop = () => { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); };
   if (!still) loop();
-  return { show, render: () => { controls.update(); renderer.render(scene, camera); }, stop: () => cancelAnimationFrame(raf), renderer, camera, controls };
+  return { show, render: () => { controls.update(); renderer.render(scene, camera); }, camera, controls };
 }
